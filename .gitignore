@@ -1,0 +1,10 @@
+# Everything made from the game goes into work/. It must never be published.
+/work/
+__pycache__/
+.DS_Store
+# Game files, in case somebody puts them here.
+*.[eE][xX][eE]
+*.[tTgG][lL][bB]
+*.[aA][dD][vV]
+*.[xX][mM][iI]
+*.[dD][sS][nN]/

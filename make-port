@@ -1,0 +1,58 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Make a native Unlimited Adventures from your own copy of the DOS game.
+#
+# usage: ./make-port GAME_FOLDER [make target]
+# The game folder is only read. Everything that this makes goes into work/.
+set -eu
+
+stop() { echo "make-port: $*" >&2; exit 1; }
+
+[ $# -ge 1 ] || stop "usage: ./make-port GAME_FOLDER (the folder with ckit.exe)"
+[ -d "$1" ] || stop "$1 is not a folder"
+game=$(cd "$1" && pwd)
+target=${2:-all}
+cd "$(dirname "$0")"
+
+exe=$(find "$game/" -maxdepth 1 -iname ckit.exe | head -n 1)
+[ -n "$exe" ] || stop "there is no ckit.exe in $game"
+
+for tool in python3 make cc; do
+    command -v $tool >/dev/null || stop "$tool is missing; see README.md"
+done
+if [ "$target" = all ]; then
+    command -v pkg-config >/dev/null && pkg-config --exists sdl3 ||
+        stop "SDL3 or pkg-config is missing; on a Mac: brew install sdl3 pkgconf"
+fi
+
+# Version 1.2 has this length. The tools and the loader depend on its layout.
+[ "$(wc -c < "$exe" | tr -d ' ')" = 587843 ] || stop "this ckit.exe is not the supported version (1.2, 587843 bytes)"
+sum=$(python3 -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "$exe")
+[ "$sum" = 88c25c353df11ce159907f7ff4a038749d7615cc5a03a489c3580f8767aeddd2 ] ||
+    echo "make-port: warning: this ckit.exe has the right length but is not the one that was tested; trying anyway" >&2
+
+mkdir -p work
+if ! work/venv/bin/python -c 'import capstone' 2>/dev/null; then
+    echo "Setting up Python in work/venv"
+    python3 -m venv work/venv
+    work/venv/bin/python -m pip install --quiet --no-cache-dir --disable-pip-version-check -r tools/requirements.txt
+fi
+
+echo "Translating ckit.exe to C (this takes a few minutes)"
+run() { work/venv/bin/python -B "$@"; }
+run tools/flatten.py "$exe" work
+run tools/explore.py work
+run tools/decompile.py work
+
+# The game writes saves and designs into its folder, so it gets its own copy.
+ln -sfn "$game" work/original
+if [ ! -e work/game/.ready ]; then
+    mkdir -p work/game
+    cp -R "$game/." work/game
+    chmod -R u+w work/game
+    touch work/game/.ready
+fi
+
+echo "Building"
+make -j"$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)" "$target"
+[ "$target" != all ] || echo "Done. To play: make play"
