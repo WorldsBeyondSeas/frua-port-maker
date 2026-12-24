@@ -38,6 +38,25 @@ The sound is that of a Sound Blaster. For another card use
 Command-F or Alt-Return switches full screen. Closing the window quits without
 asking.
 
+## Windows (experimental)
+
+The Windows program is made on a Mac or on Linux. On a Windows PC you can do
+that inside [WSL](https://learn.microsoft.com/windows/wsl/install) with Ubuntu.
+It was tested in Wine only, not yet on a real PC. This needs `curl` and the
+mingw-w64 compiler, and not the SDL3 package:
+
+    brew install mingw-w64                  # Mac
+    sudo apt install gcc-mingw-w64-x86-64   # Ubuntu
+
+    ./make-port "/path/to/the/game" windows
+
+It downloads SDL's Windows files from SDL's GitHub page and puts `frua.exe` and
+`SDL3.dll` in `work/windows`. Copy that folder and `work/game` to the PC, side by
+side, and run `windows\frua.exe --sound sb game` in a terminal there. To try it
+in Wine on a Mac or Linux:
+
+    wine work/windows/frua.exe --sound sb work/game
+
 ## Do not share what it makes
 
 `work/` holds code and files from the copyrighted game. Git ignores that folder.
@@ -60,6 +79,7 @@ Keep it to yourself, and do not publish the built program either.
 | `src/sound.c` | AdLib, Sound Blaster and PC speaker |
 | `src/interp.c` | a small 8086 interpreter for the game's sound drivers |
 | `src/main_sdl.c` | the window |
+| `src/win_posix.h` | what `src/dos.c` needs on Windows |
 | `src/main_headless.c` | runs from a script, without a window, for tests |
 | `src/code.h`, `src/code.c` | the words the readable code is written with |
 | `tools/names.txt` | names for functions and data |

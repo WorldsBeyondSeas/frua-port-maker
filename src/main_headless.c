@@ -11,7 +11,9 @@
 #ifdef CHECK
 #include "check.h"
 #endif
+#ifndef _WIN32
 #include <execinfo.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -41,8 +43,10 @@ _Noreturn void host_exit(int code)
     if (checking) check_abort(STOP_IO);
 #endif
     if (wav) { wav_header(); fclose(wav); }
+#ifndef _WIN32
     void *bt[60];
     if (code) backtrace_symbols_fd(bt, backtrace(bt, 60), 2);
+#endif
     fprintf(stderr, "exit %d at %llu ms\n", code, (unsigned long long)(now / 1000));
     exit(code);
 }

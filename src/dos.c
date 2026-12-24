@@ -12,6 +12,11 @@
 #include <strings.h>
 #include <time.h>
 #include <unistd.h>
+#ifdef _WIN32
+#include "win_posix.h"
+#else
+#define O_BINARY 0
+#endif
 #ifdef CHECK
 #include "check.h"
 #define CHECKING() do { if (checking) check_abort(STOP_IO); } while (0)
@@ -412,8 +417,9 @@ static void open_file(int flags)
     while (h < 32 && handles[h] >= 0) h++;
     if (h == 32) { fail(4); return; }
     if (!(flags & O_CREAT) && !stat(p, &st) && S_ISDIR(st.st_mode)) { fail(5); return; }
+    flags |= O_BINARY;
     int fd = open(p, flags, 0644);
-    if (fd < 0 && errno == EACCES && !(flags & O_CREAT)) fd = open(p, O_RDONLY);
+    if (fd < 0 && errno == EACCES && !(flags & O_CREAT)) fd = open(p, O_RDONLY | O_BINARY);
     if (fd < 0) {
         int code = dos_error();
         *strrchr(p, '/') = 0;
@@ -681,6 +687,9 @@ static void load_program(void)
 void dos_init(const char *game_dir, const char *args)
 {
     snprintf(root, sizeof root, "%s", game_dir);
+#ifdef _WIN32                         /* stat() there fails on a folder that ends in a slash */
+    for (size_t n = strlen(root); n > 1 && strchr("/\\", root[n - 1]) && root[n - 2] != ':'; n--) root[n - 1] = 0;
+#endif
     for (int i = 0; i < 32; i++) handles[i] = i < 5 ? 2 : -1;
     for (int i = 0; i < 256; i++) { W16(0, (u16)(i * 4), (u16)i); W16(0, (u16)(i * 4 + 2), 0xF000); }
     load_program();
